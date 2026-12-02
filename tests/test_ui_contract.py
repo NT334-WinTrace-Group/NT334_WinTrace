@@ -42,7 +42,7 @@ def test_event_examples_match_pipeline_output(case01_events):
 
 def test_finding_example_matches_engine_output(case01_events):
     for example in load_example("ui_findings.json"):
-        assert set(example) == {field.name for field in fields(CorrelationFinding)}
+        assert set(example) == {field.name for field in fields(CorrelationFinding)} - {"confidence_cap_reason"}
         pair = [case01_events[event_id] for event_id in example["event_ids"]]
         assert [f.to_dict() for f in CorrelationEngine().correlate(pair)] == [example]
 

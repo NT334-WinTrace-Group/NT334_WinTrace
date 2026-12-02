@@ -248,8 +248,9 @@ def _get_effective_window(event_a: ForensicEvent, event_b: ForensicEvent,
 class CorrelationEngine:
     """Core correlation engine implementing forensic rules R01 - R05."""
 
-    def __init__(self, window_minutes: float = 5.0):
+    def __init__(self, window_minutes: float = 5.0, *, cap_metadata_confidence: bool = False):
         self.window_minutes = window_minutes
+        self.cap_metadata_confidence = cap_metadata_confidence
 
     @staticmethod
     def _finding_id(event_a: ForensicEvent, event_b: ForensicEvent) -> str:
@@ -352,6 +353,14 @@ class CorrelationEngine:
                 else:
                     conf_level = "LOW"
 
+                cap_reason = None
+                if self.cap_metadata_confidence and conf_level == "HIGH" and "R04" not in matched_rules:
+                    metadata_classes = {"target_metadata", "registry_write_unattributed"}
+                    if any(event.extra_attributes.get("semantic_class") in metadata_classes
+                           for event in (event_a, event_b)):
+                        conf_level = "MEDIUM"
+                        cap_reason = "Metadata or unattributed registry write present and R04 absent"
+
                 # Collect evidence references
                 evidence_refs = []
                 if event_a.evidence_reference:
@@ -370,6 +379,7 @@ class CorrelationEngine:
                     matched_rules=matched_rules,
                     confidence_score=score,
                     confidence_level=conf_level,
+                    confidence_cap_reason=cap_reason,
                     explanation=" | ".join(explanations),
                     event_ids=[event_a.event_id, event_b.event_id],
                     investigation_note=" | ".join(investigation_notes) if investigation_notes else None,
@@ -397,6 +407,8 @@ class CorrelationEngine:
             "confidence_level", "event_a_desc", "event_b_desc",
             "explanation", "investigation_note", "evidence_references", "validation_status",
         ]
+        if any(finding.confidence_cap_reason for finding in findings):
+            fieldnames.append("confidence_cap_reason")
         with open(output_path, "w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
