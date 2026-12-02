@@ -32,7 +32,7 @@ def test_raw_shellbags_schema_v2_imports_without_losing_provenance(tmp_path):
                 "timestamp_type": "Generic",
                 "evidence_reference": "old.csv:L1",
                 "validation_status": "unverified",
-                "case_id": "OLD",
+                "case_id": "CASE02",
             }),
         })
         writer.writerow({

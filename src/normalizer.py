@@ -4,6 +4,7 @@ Transforms raw Plaso output (CSV / JSON Lines) into standardized ForensicEvent r
 matching docs/event_schema.md.
 """
 from src.plaso_adapter import normalize_plaso_export_record
+from src.schema import parse_evidence_timestamp
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
@@ -51,7 +52,15 @@ def _read_provenance(row: Dict[str, str], extra_attributes: Dict[str, Any]) -> D
 
 
 def _legacy_case_id(event_id: str) -> Optional[str]:
-    return "CASE01" if event_id.startswith("CASE01-") else None
+    prefix = event_id.split("-", 1)[0]
+    return prefix if prefix in {"CASE01", "CASE02"} and "-" in event_id else None
+
+
+def _resolve_case_id(*values: Optional[str]) -> Optional[str]:
+    identities = {value.strip() for value in values if value and value.strip()}
+    if len(identities) > 1:
+        raise ValueError(f"Conflicting case IDs: {sorted(identities)}")
+    return next(iter(identities), None)
 
 
 class PlasoNormalizer:
@@ -235,19 +244,25 @@ class PlasoNormalizer:
         target_path = target_hint or raw_path
         if raw_path:
             extra_attrs.setdefault("raw_path", raw_path)
-        username, user_sid = cls.extract_user_info(message, display_name)
-        username = raw_row.get("username") or username
-        user_sid = raw_row.get("user_sid") or user_sid
-        # CASE02 explicitly records unattributed evidence; do not infer an actor from the path.
-        if (
-            raw_row.get("case_id") == "CASE02"
-            and extra_attrs.get("actor_basis")
-            in {"unattributed", "recycle_bin_sid_context"}
-        ):
+        provenance = _read_provenance(raw_row, extra_attrs)
+        provenance["case_id"] = _resolve_case_id(
+            raw_row.get("case_id"), extra_attrs.get("case_id"),
+            case_id, _legacy_case_id(event_id),
+        )
+        if provenance["case_id"] == "CASE02":
+            iso_timestamp = parse_evidence_timestamp(raw_time).isoformat()
             username = raw_row.get("username") or None
             user_sid = raw_row.get("user_sid") or None
-
-        provenance = _read_provenance(raw_row, extra_attrs)
+            if extra_attrs.get("actor_basis") == "recycle_bin_sid_context":
+                extra_attrs.setdefault("recycle_bin_sid", user_sid)
+                user_sid = None
+            reference = provenance["evidence_reference"] or ""
+            if re.search(r"(?:^|[\\/\s|])CASE01[_-]", reference, re.IGNORECASE):
+                raise ValueError("Conflicting CASE01 evidence reference")
+        else:
+            username, user_sid = cls.extract_user_info(message, display_name)
+            username = raw_row.get("username") or username
+            user_sid = raw_row.get("user_sid") or user_sid
         for field in PROVENANCE_FIELDS:
             if raw_row.get(field):
                 extra_attrs.setdefault(field, raw_row[field])
@@ -263,7 +278,6 @@ class PlasoNormalizer:
         if not provenance["evidence_reference"] and display_name:
             provenance["evidence_reference"] = f"plaso:{parser} | display_name={display_name}"
         provenance["validation_status"] = provenance["validation_status"] or "unverified"
-        provenance["case_id"] = provenance["case_id"] or case_id or _legacy_case_id(event_id)
 
         confidence_level = (
             raw_row.get("confidence_level")
@@ -308,7 +322,7 @@ class PlasoNormalizer:
                     if source_label:
                         event.extra_attributes.setdefault("source_label", source_label)
                     events.append(event)
-                except (TypeError, ValueError) as e:
+                except (TypeError, ValueError, OverflowError) as e:
                     errors.append({"record": idx, "error": str(e), "row": dict(row)})
                 idx += 1
         
@@ -331,7 +345,9 @@ class ShellBagsNormalizer:
         return events
 
     @classmethod
-    def normalize_file_with_report(cls, input_path: str) -> Tuple[List[ForensicEvent], List[Dict[str, Any]]]:
+    def normalize_file_with_report(
+        cls, input_path: str, *, case_id: Optional[str] = None
+    ) -> Tuple[List[ForensicEvent], List[Dict[str, Any]]]:
         path = Path(input_path)
         if not path.exists():
             raise FileNotFoundError(f"ShellBags CSV not found: {input_path}")
@@ -343,9 +359,9 @@ class ShellBagsNormalizer:
             reader = csv.DictReader(f)
             for line_no, row in enumerate(reader, start=2):
                 try:
-                    event = cls._normalize_row(row)
+                    event = cls._normalize_row(row, case_id=case_id)
                     events.append(event)
-                except (TypeError, ValueError) as e:
+                except (TypeError, ValueError, OverflowError) as e:
                     errors.append({"record": line_no, "error": str(e), "row": dict(row)})
 
         if errors:
@@ -353,7 +369,7 @@ class ShellBagsNormalizer:
         return events, errors
 
     @classmethod
-    def _normalize_row(cls, row: Dict[str, str]) -> ForensicEvent:
+    def _normalize_row(cls, row: Dict[str, str], *, case_id: Optional[str] = None) -> ForensicEvent:
         extra_raw = row.get("extra_attributes", "")
         extra_dict: Dict[str, Any] = {}
 
@@ -367,6 +383,7 @@ class ShellBagsNormalizer:
             extra_dict = parsed_extra
 
         provenance = _read_provenance(row, extra_dict)
+        extra_case_id = extra_dict.get("case_id")
         for field in PROVENANCE_FIELDS:
             extra_dict.pop(field, None)
         raw_path = (
@@ -384,11 +401,17 @@ class ShellBagsNormalizer:
             raise ValueError(
                 f"Unsupported artifact source for ShellBags input: {artifact_source!r}"
             )
-        provenance["case_id"] = provenance["case_id"] or _legacy_case_id(event_id)
+        provenance["case_id"] = _resolve_case_id(
+            row.get("case_id"), extra_case_id, case_id, _legacy_case_id(event_id),
+        )
 
         raw_time = row.get("timestamp") or row.get("timestamp_utc") or ""
         try:
-            dt = parse_iso_utc(raw_time)
+            parse_timestamp = (
+                parse_evidence_timestamp if provenance["case_id"] == "CASE02"
+                else parse_iso_utc
+            )
+            dt = parse_timestamp(raw_time)
         except ValueError as exc:
             raise ValueError(f"Invalid timestamp {raw_time!r}: {exc}") from exc
         iso_timestamp = dt.isoformat()

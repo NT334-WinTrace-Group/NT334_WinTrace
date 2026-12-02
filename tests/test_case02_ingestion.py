@@ -10,6 +10,11 @@ from src.report_generator import ReportGenerator
 from src.evidence_enrichment import find_enrichment
 from streamlit.testing.v1 import AppTest
 from src import app as app_config
+from src.normalizer import PlasoNormalizer
+from src.plaso_adapter import normalize_plaso_export_record
+from src.correlation import _is_interaction_timestamp
+from src.cross_validation import _is_user_interaction
+from src.storage import TimelineStore
 
 
 def write_csv(path, row):
@@ -23,14 +28,107 @@ def make_manifest(root, sources, mappings=None):
     path=root/'cfg.json';path.write_text(json.dumps(cfg),encoding='utf-8');return path
 
 class Case02IngestionTests(unittest.TestCase):
+    def test_sqlite_keeps_case02_separate_from_unscoped_events(self):
+        row = {'timestamp': '2020-09-18T18:00:00Z', 'event_id': 'unscoped-fixture'}
+        legacy = PlasoNormalizer.normalize_record(row, 1)
+        scoped = PlasoNormalizer.normalize_record(row, 1, case_id='CASE02')
+        with tempfile.TemporaryDirectory() as directory:
+            with TimelineStore(str(Path(directory) / 'timeline.db')) as store:
+                self.assertEqual(store.insert_events([legacy]), 1)
+                self.assertEqual(store.insert_events([scoped]), 1)
+                self.assertEqual(store.insert_events([scoped]), 0)
+                self.assertEqual(store.count(), 2)
+                scoped.extra_attributes['case_id'] = 'CASE01'
+                with self.assertRaisesRegex(ValueError, 'Conflicting case IDs'):
+                    store.insert_events([scoped])
+
+    def test_case_identity_and_metadata_guards(self):
+        row = {
+            'timestamp': '2020-09-18T18:00:00Z',
+            'source_file': r'X:\Users\profile\Recent\demo.lnk',
+            'message': r'C:\Users\target\demo.docx',
+            'artifact_source': 'LNK',
+            'timestamp_type': 'LNK_TargetAccessed',
+        }
+        for args in (
+            ({**row, 'case_id': 'CASE01'}, 'CASE02'),
+            ({**row, 'event_id': 'CASE01-test'}, 'CASE02'),
+            ({**row, 'extra_attributes': '{"case_id":"CASE01"}'}, 'CASE02'),
+            ({**row, 'evidence_reference': 'CASE01_plaso_full.csv:record=1'}, 'CASE02'),
+        ):
+            with self.subTest(args=args), self.assertRaisesRegex(ValueError, 'Conflicting'):
+                PlasoNormalizer.normalize_record(args[0], 1, case_id=args[1])
+        event = PlasoNormalizer.normalize_record(row, 1, case_id='CASE02')
+        self.assertIsNone(event.username)
+        self.assertIsNone(event.user_sid)
+        self.assertFalse(_is_interaction_timestamp(event))
+        self.assertFalse(_is_user_interaction(event))
+
     def test_offset(self):
         self.assertEqual(utc('2020-09-18 12:00:00',-360),'2020-09-18T18:00:00+00:00')
         self.assertEqual(utc('2020-09-18T18:00:00Z',None),'2020-09-18T18:00:00+00:00')
         with self.assertRaises(ValueError):utc('2020-09-18 12:00:00',None)
+        for value in ('2020-09-18', '2020-09-18T18:00Z', '1601-01-01T00:00:00Z'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                utc(value, 0)
+        self.assertEqual(utc('2020-11-01T01:30:00-06:00', None), '2020-11-01T07:30:00+00:00')
+        self.assertEqual(utc('2020-11-01T01:30:00-07:00', None), '2020-11-01T08:30:00+00:00')
+
+    def test_csv_source_order_duplicate_content_and_previous_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            row = {
+                'SourceFilename': r'X:\Windows\Prefetch\DEMO.pf',
+                'FullPath': r'C:\DEMO.EXE', 'ExecutableName': 'DEMO.EXE',
+                'FilesLoaded': r'C:\demo.txt', 'LastRun': '2020-09-18T18:00:00Z',
+                'PreviousRun0': '2020-09-17T18:00:00Z',
+            }
+            sources = []
+            for name in ('a', 'b'):
+                (root / name).mkdir()
+                write_csv(root / name / 'prefetch.csv', {**row, 'SourceFilename': row['SourceFilename'] + name})
+                sources.append({'parser': 'pecmd', 'csv': f'{name}/prefetch.csv',
+                                'parser_version': 'fixture', 'source_scope': 'fixture'})
+            for index, order in enumerate((sources, sources[::-1])):
+                output = root / f'out-{index}'
+                prepare(make_manifest(root, order), output)
+                with (output / 'case02_events.csv').open(encoding='utf-8', newline='') as handle:
+                    rows = list(csv.DictReader(handle))
+                ids = {event['event_id'] for event in rows}
+                self.assertEqual(len(ids), 4)
+                if index:
+                    self.assertEqual(ids, first_ids)
+                first_ids = ids
+                previous = next(event for event in rows if event['timestamp_type'] == 'Prefetch_PreviousRun')
+                self.assertNotIn('referenced_files', json.loads(previous['extra_attributes']))
+            (root / 'b/prefetch.csv').write_bytes((root / 'a/prefetch.csv').read_bytes())
+            with self.assertRaisesRegex(ValueError, 'Duplicate CSV content'):
+                prepare(make_manifest(root, sources), root / 'duplicates')
+
+    def test_plaso_identity_includes_export_hash(self):
+        row = {'source_csv': 'desktop.csv', 'source_record': '7', 'case_id': 'CASE02',
+               'datetime': '2020-09-18T18:00:00Z', 'timestamp_desc': 'Last Time Executed',
+               'parser': 'prefetch', 'data_type': 'windows:prefetch:execution',
+               'display_name': 'demo.pf'}
+        first = normalize_plaso_export_record({**row, 'source_csv_sha256': 'a' * 64})
+        second = normalize_plaso_export_record({**row, 'source_csv_sha256': 'b' * 64})
+        self.assertNotEqual(first.event_id, second.event_id)
+        self.assertIn('a' * 64, first.evidence_reference)
+        with self.assertRaisesRegex(ValueError, 'Conflicting'):
+            normalize_plaso_export_record(row, case_id='CASE01')
     def test_mapping_boundary(self):
         maps=[{'device':r'\DEVICE\HARDDISKVOLUME2','drive':'C:','evidence_reference':'synthetic fixture'}]
         self.assertEqual(canonical_path(r'\DEVICE\HARDDISKVOLUME2\foo',maps),r'C:\foo')
         self.assertEqual(canonical_path(r'\DEVICE\HARDDISKVOLUME20\foo',maps),r'\DEVICE\HARDDISKVOLUME20\foo')
+
+    def test_duplicate_device_mapping_is_rejected(self):
+        mapping = {'device': r'\VOLUME{0000000000000001-00000002}', 'drive': 'C:',
+                   'evidence_reference': 'synthetic fixture'}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cfg = make_manifest(root, [], [mapping, {**mapping, 'drive': 'D:'}])
+            with self.assertRaisesRegex(ValueError, 'Duplicate or conflicting volume'):
+                prepare(cfg, root / 'out')
     def test_canonical_fixture(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
@@ -60,7 +158,8 @@ class Case02IngestionTests(unittest.TestCase):
             cfg={'case_id':'CASE02','acquisition_reference':'SYNTHETIC FIXTURE ONLY','sources':[{'parser':'rbcmd','csv':'rb.csv','parser_version':'fixture','source_scope':'synthetic','naive_offset_minutes':None}]}
             (root/'cfg.json').write_text(json.dumps(cfg));prepare(root/'cfg.json',root/'out')
             with (root/'out/case02_events.csv').open() as f:e=next(csv.DictReader(f))
-            self.assertEqual(e['timestamp_type'],'RecycleBin_DeletionTime');self.assertEqual(e['username'],'');self.assertEqual(e['user_sid'],'S-1-5-21-1-2-3-1001')
+            self.assertEqual(e['timestamp_type'],'RecycleBin_DeletionTime');self.assertEqual(e['username'],'');self.assertEqual(e['user_sid'],'')
+            self.assertEqual(json.loads(e['extra_attributes'])['recycle_bin_sid'],'S-1-5-21-1-2-3-1001')
             self.assertEqual(json.loads(e['extra_attributes'])['actor_basis'],'recycle_bin_sid_context')
 
     def test_all_canonical_artifact_adapters_and_case_isolation(self):

@@ -111,12 +111,10 @@ def run_pipeline(
     )
     if shellbags_file:
         shellbag_events, shellbag_errors = ShellBagsNormalizer.normalize_file_with_report(
-            shellbags_file
+            shellbags_file, case_id=case_id
         )
         for event in shellbag_events:
             event.extra_attributes.setdefault("source_label", "shellbags")
-            if case_id:
-                event.case_id = case_id
         if any(event.artifact_source == "ShellBags" for event in events):
             raise PipelineInputError(
                 "ShellBags events were supplied by both --input and --shellbags; "

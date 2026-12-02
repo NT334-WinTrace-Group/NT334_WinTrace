@@ -20,11 +20,17 @@ TITLES = {
 }
 
 
-def load_manual_candidates(case_id):
-    if not REVIEW_FILE.is_file():
+def load_manual_candidates(case_id, database=None):
+    if case_id == "CASE01":
+        review_file = REVIEW_FILE
+    elif case_id == "CASE02" and database:
+        review_file = Path(database).with_name("manual_review.csv")
+    else:
+        return []
+    if not review_file.is_file():
         return []
 
-    with REVIEW_FILE.open(
+    with review_file.open(
         encoding="utf-8-sig", newline=""
     ) as handle:
         return [
@@ -55,16 +61,15 @@ def render_manual_review(database, filters):
         return
 
     try:
-        candidates = load_manual_candidates(case_id)
+        candidates = load_manual_candidates(case_id, database)
+        if not candidates:
+            st.info("No manual candidates for this case.")
+            return
         events = ui_data.load_matching(
             database, {"case_id": case_id}
         )
     except (sqlite3.Error, ValueError, OSError) as exc:
         st.error(f"Cannot load manual review: {exc}")
-        return
-
-    if not candidates:
-        st.info("No manual candidates for this case.")
         return
 
     index = {event.event_id: event for event in events}
@@ -82,7 +87,7 @@ def render_manual_review(database, filters):
         "Manual candidate",
         [row["candidate_id"] for row in candidates],
         format_func=lambda key: (
-            f"{key} - {TITLES.get(key, key)}"
+            f"{key} - {TITLES.get(key, key)}" if key in TITLES else key
         ),
         key="manual_candidate",
     )
@@ -111,14 +116,16 @@ def render_manual_review(database, filters):
     st.text(candidate.get("independent_review", ""))
 
     for label, key in [
+        ("Investigation question", "investigation_question"),
         ("Supported observation", "supported_observation"),
         ("Safe interpretation", "safe_interpretation"),
         ("Not proven", "not_proven"),
         ("Forensic limitations", "caveat"),
         ("Candidate rules", "candidate_rules"),
     ]:
-        st.markdown(f"**{label}**")
-        st.text(candidate.get(key, ""))
+        if candidate.get(key):
+            st.markdown(f"**{label}**")
+            st.text(candidate[key])
 
     st.markdown("**Linked source events**")
 
@@ -164,7 +171,7 @@ def render_manual_review(database, filters):
 
 
 
-def manual_findings_for_export(events):
+def manual_findings_for_export(events, database=None):
     case_ids = {event.case_id for event in events}
 
     if len(case_ids) != 1:
@@ -178,7 +185,7 @@ def manual_findings_for_export(events):
     available = {event.event_id for event in events}
     findings = []
 
-    for row in load_manual_candidates(case_id):
+    for row in load_manual_candidates(case_id, database):
         primary = split_ids(row.get("primary_event_ids"))
         context = split_ids(row.get("context_event_ids"))
         linked = list(dict.fromkeys(primary + context))
@@ -186,6 +193,8 @@ def manual_findings_for_export(events):
         if not primary or not set(linked).issubset(available):
             continue
 
+        question = row.get("investigation_question")
+        question_text = f"Question: {question} " if question else ""
         findings.append({
             "candidate_type": "Manual review candidate",
             "finding_id": row["candidate_id"],
@@ -194,13 +203,15 @@ def manual_findings_for_export(events):
             "validation_status": row["validation_status"],
             "confidence_level": "NOT_SCORED",
             "confidence_score": "Not assessed",
-            "time_delta_minutes": round(
-                float(row["time_delta_seconds"]) / 60, 2
+            "time_delta_minutes": (
+                round(float(row["time_delta_seconds"]) / 60, 2)
+                if row.get("time_delta_seconds") else "Not assessed"
             ),
             "matched_rules": split_ids(row["candidate_rules"]),
             "evidence_references": row["source_references"],
             "explanation": (
                 f"Review: {row['status']}. "
+                f"{question_text}"
                 f"Independent review: {row['independent_review']}. "
                 f"Observation: {row['supported_observation']} "
                 f"Interpretation: {row['safe_interpretation']} "

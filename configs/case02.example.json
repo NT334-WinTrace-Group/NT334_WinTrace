@@ -3,11 +3,13 @@
   "dataset": "DFIR Madness - The Case of the Stolen Szechuan Sauce",
   "scope": "Windows 10 Desktop disk image only (not domain controller)",
   "acquisition_reference": "",
+  "raw_root": "../extracted/raw",
+  "raw_inventory": "../extracted/raw-artifacts.json",
   "device_mappings": [],
   "sources": [
-    {"parser":"pecmd","csv":"D:/doan/CASE02/output/PECmd_Output.csv","parser_version":"TBD","source_scope":"desktop read-only image","naive_offset_minutes":null,"source_fs_timestamps_trusted":false},
-    {"parser":"lecmd","csv":"D:/doan/CASE02/output/LECmd_Output.csv","parser_version":"TBD","source_scope":"desktop read-only image, user profile inventory","naive_offset_minutes":null,"source_fs_timestamps_trusted":false},
-    {"parser":"jlecmd","csv":"D:/doan/CASE02/output/AutomaticDestinations.csv","parser_version":"TBD","source_scope":"desktop read-only image, AutomaticDestinations","naive_offset_minutes":null},
-    {"parser":"sbecmd","csv":"D:/doan/CASE02/output/Deduplicated.csv","parser_version":"TBD","source_scope":"desktop registry hives","naive_offset_minutes":null}
+    {"parser":"pecmd","csv":"../eztools/prefetch/prefetch.csv","parser_version":"TBD","source_scope":"verified desktop artifacts","naive_offset_minutes":null,"source_fs_timestamps_trusted":false},
+    {"parser":"lecmd","csv":"../eztools/lnk-profile/lnk.csv","parser_version":"TBD","source_scope":"profile Recent links","naive_offset_minutes":null,"source_fs_timestamps_trusted":false},
+    {"parser":"jlecmd","csv":"../eztools/jump-auto-profile/AutomaticDestinations.csv","parser_version":"TBD","source_scope":"profile AutomaticDestinations","naive_offset_minutes":null},
+    {"parser":"sbecmd","csv":"../eztools/shellbags-profile/UsrClass_shellbags.csv","parser_version":"TBD","source_scope":"profile UsrClass.dat","naive_offset_minutes":null,"raw_artifact_path":"Users/<profile>/AppData/Local/Microsoft/Windows/UsrClass.dat"}
   ]
 }

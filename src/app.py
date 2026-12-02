@@ -587,7 +587,7 @@ def render_event_export(database, filters, findings, skip_invalid, stamp):
         "Download HTML report",
         ReportGenerator.generate_html_report(
             events,
-            scoped_findings + manual_findings_for_export(events),
+            scoped_findings + manual_findings_for_export(events, database),
             validation_report=validation_report,
         ),
         f"{base}.html",

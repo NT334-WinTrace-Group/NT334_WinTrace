@@ -102,6 +102,25 @@ def parse_iso_utc(timestamp_str: str) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
+def parse_evidence_timestamp(value: str, default_timezone=None) -> datetime:
+    """Parse a complete evidence timestamp using a documented parser offset."""
+    value = value.strip()
+    if not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?"
+        r"(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?",
+        value,
+    ):
+        raise ValueError("Expected complete ISO timestamp with seconds")
+    timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if timestamp.year in {1, 1601, 9999}:
+        raise ValueError("Sentinel timestamp year")
+    if timestamp.tzinfo is None:
+        if default_timezone is None:
+            raise ValueError("Missing timezone: document the parser output offset")
+        timestamp = timestamp.replace(tzinfo=default_timezone)
+    return timestamp.astimezone(timezone.utc)
+
+
 def extract_drive_path_from_bagmru(bagmru_path: str) -> tuple:
     """
     Extract drive letter/network root and relative path from BagMRU absolute path.

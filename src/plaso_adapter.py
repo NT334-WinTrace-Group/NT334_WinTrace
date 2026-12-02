@@ -3,7 +3,7 @@
 
 import re
 
-from src.schema import ForensicEvent, parse_iso_utc
+from src.schema import ForensicEvent, parse_evidence_timestamp, parse_iso_utc
 
 
 LNK_TYPES = {
@@ -92,23 +92,36 @@ def extract_target(data_type, message):
 
 
 def normalize_plaso_export_record(row, case_id=None):
-    case_id = case_id or "CASE01"
+    row_case = (row.get("case_id") or "").strip()
+    if case_id and row_case and case_id != row_case:
+        raise ValueError("Conflicting case IDs in Plaso record")
+    case_id = case_id or row_case or "CASE01"
 
     source_csv = row.get("source_csv") or f"{case_id}_plaso_full.csv"
     if case_id != "CASE01" and not row.get("source_csv"):
         raise ValueError("Non-CASE01 Plaso record requires explicit source_csv provenance")
+    source_sha = (row.get("source_csv_sha256") or "").lower()
+    if case_id != "CASE01":
+        if not re.fullmatch(r"[0-9a-f]{64}", source_sha):
+            raise ValueError("Non-CASE01 Plaso record requires source CSV SHA-256")
+        if re.search(r"(?:^|[\\/])CASE01[_-]", source_csv, re.IGNORECASE):
+            raise ValueError("Conflicting CASE01 export provenance")
 
     source_record = int(row["source_record"])
 
     if source_record <= 0:
         raise ValueError("Invalid source record")
 
-    timestamp = parse_iso_utc(row["datetime"])
+    timestamp = (parse_iso_utc if case_id == "CASE01" else parse_evidence_timestamp)(
+        row["datetime"]
+    )
     data_type = row["data_type"]
     description = row["timestamp_desc"]
     parser = row["parser"]
     message = row.get("message", "")
     display_name = row.get("display_name", "")
+    if case_id != "CASE01" and not display_name.strip():
+        raise ValueError("Non-CASE01 Plaso record requires raw artifact display_name")
 
     artifact = classify_artifact(data_type, parser)
 
@@ -142,6 +155,16 @@ def normalize_plaso_export_record(row, case_id=None):
             "DestList entry modification time, "
             "not target file content modification"
         )
+    if case_id == "CASE02":
+        extra["source_csv_path"] = row.get("source_csv_path") or source_csv
+        extra["raw_artifact_path"] = row.get("raw_artifact_path") or display_name
+        extra["raw_artifact_sha256"] = row.get("raw_artifact_sha256") or None
+        extra["plaso_version"] = row.get("plaso_version") or None
+        extra["semantic_class"] = {
+            "Prefetch_LastRun": "program_execution",
+            "Prefetch_PreviousRun": "program_execution",
+            "JumpList_TargetModified": "destlist_entry_metadata",
+        }.get(timestamp_type, "target_metadata" if artifact == "LNK" else "unclassified")
 
     if timestamp.year == 1980:
         extra["timestamp_quality"] = "requires_review"
@@ -177,7 +200,10 @@ def normalize_plaso_export_record(row, case_id=None):
             )
 
     return ForensicEvent(
-        event_id=f"{case_id}-PLASO-{source_record:06d}",
+        event_id=(
+            f"{case_id}-PLASO-{source_record:06d}" if case_id == "CASE01"
+            else f"{case_id}-PLASO-{source_sha}-{source_record:06d}"
+        ),
         timestamp=timestamp.isoformat(),
         timestamp_desc=description,
         artifact_source=artifact,
@@ -196,6 +222,7 @@ def normalize_plaso_export_record(row, case_id=None):
             f"{source_csv}:record={source_record}"
             f" | parser={parser}"
             f" | display_name={display_name}"
+            + (f" | sha256={source_sha}" if case_id != "CASE01" else "")
         ),
         extra_attributes=extra,
     )
