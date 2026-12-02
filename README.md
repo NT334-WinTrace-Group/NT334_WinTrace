@@ -74,4 +74,4 @@ and [the Day 20-21 validation record](./docs/week3_day20_21_validation.md).
 See [the reproducible guide](docs/week3_non_ui_guide.md) for CASE01 validation, report export, SQLite benchmark, and test commands.
 
 ## Experimental Windows 10 case
-CASE02 is an isolated experimental import path for DFIR Madness's Desktop E01. The Windows 10 dataset has not been processed in this checkout; use the evidence-handling, Canonical and Extended timeline steps in [the CASE02 runbook](docs/CASE02_SETUP.md). The dashboard defaults to the existing CASE01 database and findings file; select the CASE02 database and findings paths explicitly when reviewing that case.
+CASE02 uses the DFIR Madness Windows 10 Desktop E01. The experiment produced separate Canonical and Extended timelines. Select the corresponding CASE02 database and, for Canonical, its findings file in the dashboard. See the [runbook](docs/CASE02_SETUP.md) and [experiment report](docs/CASE02_EXPERIMENT_REPORT.md).
