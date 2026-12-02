@@ -68,6 +68,7 @@ def run_pipeline(
     case_id: Optional[str] = None,
     findings_file: Optional[str] = None,
     correlation_window: float = 5.0,
+    cap_metadata_confidence: bool = False,
     source_label: Optional[str] = "plaso",
     case_output_dir: Optional[str] = None,
 ):
@@ -163,7 +164,8 @@ def run_pipeline(
 
     findings = None
     if findings_file:
-        engine = CorrelationEngine(window_minutes=correlation_window)
+        engine = CorrelationEngine(window_minutes=correlation_window,
+                                   cap_metadata_confidence=cap_metadata_confidence)
         case_groups = {}
         for event in events:
             case_groups.setdefault(event.case_id, []).append(event)
@@ -267,6 +269,8 @@ def main():
     )
     parser.add_argument("--findings", default=None, help="JSON path for correlation findings")
     parser.add_argument("--correlation-window", type=float, default=5.0, help="Correlation time window in minutes")
+    parser.add_argument("--cap-metadata-confidence", action="store_true",
+                        help="Cap eligible metadata findings at MEDIUM")
 
     args = parser.parse_args()
     try:
@@ -282,6 +286,7 @@ def main():
             case_id=args.case_id,
             findings_file=args.findings,
             correlation_window=args.correlation_window,
+            cap_metadata_confidence=args.cap_metadata_confidence,
             source_label=args.source_label,
             case_output_dir=args.output_dir,
         )
