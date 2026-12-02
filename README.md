@@ -72,3 +72,6 @@ contract](./docs/week3_day18_data_api.md), [the Day 19 error contract](./docs/we
 and [the Day 20-21 validation record](./docs/week3_day20_21_validation.md).
 ## Week 3 non-UI verification
 See [the reproducible guide](docs/week3_non_ui_guide.md) for CASE01 validation, report export, SQLite benchmark, and test commands.
+
+## Experimental Windows 10 case
+CASE02 is an isolated experimental import path for DFIR Madness's Desktop E01. The Windows 10 dataset has not been processed in this checkout; use the evidence-handling, Canonical and Extended timeline steps in [the CASE02 runbook](docs/CASE02_SETUP.md). The dashboard defaults to the existing CASE01 database and findings file; select the CASE02 database and findings paths explicitly when reviewing that case.

@@ -251,7 +251,10 @@ def main():
         default=None,
         help="Filter events by artifact type (Prefetch, LNK, ShellBags, RecycleBin, EVTX)"
     )
-    parser.add_argument("--shellbags", default=None, help="CASE01 ShellBags CSV to import")
+    parser.add_argument(
+        "--shellbags", default=None,
+        help="Canonical ShellBags event CSV to import for the selected case",
+    )
     parser.add_argument("--database", default=None, help="SQLite database output path")
     parser.add_argument("--error-log", default=None, help="JSON file for rejected records")
     parser.add_argument("--case-id", default=None, help="Case identifier applied to all imported events")

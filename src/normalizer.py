@@ -238,6 +238,14 @@ class PlasoNormalizer:
         username, user_sid = cls.extract_user_info(message, display_name)
         username = raw_row.get("username") or username
         user_sid = raw_row.get("user_sid") or user_sid
+        # CASE02 explicitly records unattributed evidence; do not infer an actor from the path.
+        if (
+            raw_row.get("case_id") == "CASE02"
+            and extra_attrs.get("actor_basis")
+            in {"unattributed", "recycle_bin_sid_context"}
+        ):
+            username = raw_row.get("username") or None
+            user_sid = raw_row.get("user_sid") or None
 
         provenance = _read_provenance(raw_row, extra_attrs)
         for field in PROVENANCE_FIELDS:

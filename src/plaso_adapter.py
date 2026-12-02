@@ -1,5 +1,5 @@
 
-"""Adapter for CASE01 psort CSV records after timestamp validation."""
+"""Adapter for case-scoped psort CSV records after timestamp validation."""
 
 import re
 
@@ -94,6 +94,10 @@ def extract_target(data_type, message):
 def normalize_plaso_export_record(row, case_id=None):
     case_id = case_id or "CASE01"
 
+    source_csv = row.get("source_csv") or f"{case_id}_plaso_full.csv"
+    if case_id != "CASE01" and not row.get("source_csv"):
+        raise ValueError("Non-CASE01 Plaso record requires explicit source_csv provenance")
+
     source_record = int(row["source_record"])
 
     if source_record <= 0:
@@ -116,7 +120,11 @@ def normalize_plaso_export_record(row, case_id=None):
 
     extra = {
         "source_record": source_record,
-        "source_csv": "CASE01_plaso_full.csv",
+        "source_csv": source_csv,
+        **(
+            {"source_csv_sha256": row["source_csv_sha256"]}
+            if row.get("source_csv_sha256") else {}
+        ),
         "raw_display_name": display_name,
         "raw_timestamp": row["datetime"],
         "raw_timestamp_desc": description,
@@ -185,7 +193,7 @@ def normalize_plaso_export_record(row, case_id=None):
         validation_status="unverified",
         case_id=case_id,
         evidence_reference=(
-            f"CASE01_plaso_full.csv:record={source_record}"
+            f"{source_csv}:record={source_record}"
             f" | parser={parser}"
             f" | display_name={display_name}"
         ),
