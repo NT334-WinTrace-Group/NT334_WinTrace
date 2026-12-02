@@ -72,3 +72,6 @@ contract](./docs/week3_day18_data_api.md), [the Day 19 error contract](./docs/we
 and [the Day 20-21 validation record](./docs/week3_day20_21_validation.md).
 ## Week 3 non-UI verification
 See [the reproducible guide](docs/week3_non_ui_guide.md) for CASE01 validation, report export, SQLite benchmark, and test commands.
+
+## Experimental Windows 10 case
+CASE02 uses the DFIR Madness Windows 10 Desktop E01. The experiment produced separate Canonical and Extended timelines. Select the corresponding CASE02 database and, for Canonical, its findings file in the dashboard. See the [runbook](docs/CASE02_SETUP.md) and [experiment report](docs/CASE02_EXPERIMENT_REPORT.md).
