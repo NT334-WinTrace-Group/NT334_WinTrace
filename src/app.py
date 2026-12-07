@@ -25,6 +25,9 @@ from src.ui_manual_review import (
     manual_findings_for_export,
 )
 from src.schema import VALID_VALIDATION_STATUSES
+from src.ui_ai import render_ai
+from src.ui_windows_tools import render_windows_tools
+from src.windows_tools import DATABASE as WINDOWS_DATABASE
 
 DEFAULT_DATABASE = "results/CASE01/timeline.db"
 DEFAULT_FINDINGS = "results/CASE01/findings.json"
@@ -75,6 +78,14 @@ def change_database():
     reset_finding_filters()
 
 
+def open_windows_timeline():
+    st.session_state["database"] = str(WINDOWS_DATABASE)
+    if st.session_state.get("findings") == DEFAULT_FINDINGS:
+        st.session_state["findings"] = ""
+    change_database()
+    st.session_state["filter_case"] = "CASE03"
+
+
 def move_page(step, key="page"):
     st.session_state[key] = st.session_state.get(key, 1) + step
 
@@ -120,12 +131,14 @@ def option_values(values):
 
 def sidebar_sources():
     st.sidebar.header("Data sources")
+    st.session_state.setdefault("database", DEFAULT_DATABASE)
     database = st.sidebar.text_input(
-        "Timeline database (SQLite)", value=DEFAULT_DATABASE, key="database",
+        "Timeline database (SQLite)", value=None, key="database",
         on_change=change_database, help="Opened read-only; the dashboard never changes it.",
     )
+    st.session_state.setdefault("findings", DEFAULT_FINDINGS)
     findings = st.sidebar.text_input(
-        "Correlation findings (JSON)", value=DEFAULT_FINDINGS, key="findings",
+        "Correlation findings (JSON)", value=None, key="findings",
         on_change=reset_finding_filters,
     )
     return database.strip(), findings.strip()
@@ -149,9 +162,11 @@ def sidebar_filters(summary):
     """Render the filters and return store arguments, or None when invalid."""
     st.sidebar.header("Filters")
     case_options = option_values(summary.case_ids)
+    case03_only = tuple(summary.case_ids) == ("CASE03",)
     default_case = 1 if len(summary.case_ids) == 1 else 0
     case_id = st.sidebar.selectbox(
-        "Case", case_options, index=default_case, key="filter_case", on_change=first_page,
+        "Case", case_options, index=None if "filter_case" in st.session_state else default_case,
+        key="filter_case", on_change=first_page,
         format_func=lambda v: missing_label(v, "All cases", "Unspecified"),
     )
     for key, value in FILTER_DEFAULTS.items():
@@ -164,12 +179,18 @@ def sidebar_filters(summary):
     if st.session_state["filter_status"] not in status_options:
         st.session_state["filter_status"] = ALL
     with st.sidebar.form("filters", border=False):
-        st.text_input("From (UTC)", key="filter_start", placeholder="2015-03-23 20:24:00")
         st.text_input(
-            "To (UTC)", key="filter_end", placeholder="2015-03-24",
+            "From (UTC)", key="filter_start",
+            placeholder=None if case03_only else "2015-03-23 20:24:00",
+        )
+        st.text_input(
+            "To (UTC)", key="filter_end", placeholder=None if case03_only else "2015-03-24",
             help="Both bounds are inclusive. A date alone covers the whole day.",
         )
-        st.text_input("Path contains", key="filter_path", placeholder=r"\\10.11.11.128\secured_drive")
+        st.text_input(
+            "Path contains", key="filter_path",
+            placeholder=None if case03_only else r"\\10.11.11.128\secured_drive",
+        )
         st.text_input(
             "Keyword", key="filter_keyword",
             help="Searches path, source file, description, event ID and evidence reference.",
@@ -428,6 +449,9 @@ def render_findings(findings, index, note):
         format_func=lambda i: f"{rows[i]['Finding ID']} | {rows[i]['Event IDs']}",
     )
     render_finding_detail(visible[position], rows[position], index)
+    if visible[position].get("finding_id") and st.button("Send to AI Assistant"):
+        st.session_state["ai_finding_handoff"] = visible[position]["finding_id"]
+        st.caption("Open AI Assistant to analyze this finding.")
     return selected, description
 
 
@@ -724,6 +748,9 @@ def render_cross_validation(database, filters):
                 ),
             })
 
+    return report
+
+
 def main():
     st.html(STYLE)
     st.title("WinTrace")
@@ -731,9 +758,13 @@ def main():
     database, findings_path = sidebar_sources()
     summary = load_summary(database)
     if summary is None:
+        with st.tabs(["Windows Tools"])[0]:
+            render_windows_tools(open_windows_timeline)
         return
     if summary.total == 0:
         st.info("This timeline database contains no events. Import a case with the pipeline first.")
+        with st.tabs(["Windows Tools"])[0]:
+            render_windows_tools(open_windows_timeline)
         return
     unknown = [
         value for value in summary.validation_statuses
@@ -783,17 +814,21 @@ def main():
         )
 
         render_timeline(database, filters, summary)
+        with st.tabs(["Windows Tools"])[0]:
+            render_windows_tools(open_windows_timeline)
 
         return
     findings, index, findings_note = load_findings(database, findings_path, filters, summary)
 
-    timeline_tab, findings_tab, validation_tab, manual_tab, report_tab = st.tabs(
+    timeline_tab, findings_tab, validation_tab, manual_tab, report_tab, ai_tab, tools_tab = st.tabs(
         [
             "Timeline",
             "Correlation findings",
             "Cross-validation",
             "Manual Review",
             "Reporting",
+            "AI Assistant",
+            "Windows Tools",
         ]
     )
 
@@ -806,7 +841,7 @@ def main():
         )
 
     with validation_tab:
-        render_cross_validation(database, filters)
+        cross_report = render_cross_validation(database, filters)
 
     with manual_tab:
         render_manual_review(database, filters)
@@ -816,6 +851,13 @@ def main():
             database, filters, findings_path,
             selected, index, description
         )
+
+    with ai_tab:
+        case_id = filters.get("case_id") if filters else None
+        render_ai(database, case_id if case_id in summary.case_ids else None, findings, cross_report)
+
+    with tools_tab:
+        render_windows_tools(open_windows_timeline)
 
 
 if __name__ == "__main__":

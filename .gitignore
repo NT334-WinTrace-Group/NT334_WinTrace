@@ -153,6 +153,7 @@ activemq-data/
 .env
 .envrc
 .venv
+.foundry-sdk-local/
 env/
 venv/
 ENV/
@@ -230,6 +231,10 @@ results/reports/
 evidence/
 datasets/
 *.evtx
+# Local Windows evidence and evaluation artifacts may contain host and user data.
+/docs/foundry-local-ai/
+/results/CASE03/
+/WinTrace-Source-Review.zip
 *.E01
 *.raw
 *.pcap

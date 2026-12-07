@@ -72,3 +72,24 @@ contract](./docs/week3_day18_data_api.md), [the Day 19 error contract](./docs/we
 and [the Day 20-21 validation record](./docs/week3_day20_21_validation.md).
 ## Week 3 non-UI verification
 See [the reproducible guide](docs/week3_non_ui_guide.md) for CASE01 validation, report export, SQLite benchmark, and test commands.
+
+## AI Assistant với Microsoft Foundry Local
+
+Khởi động Foundry Local trên máy Windows trước khi mở tab **AI Assistant**. WinTrace dùng REST qua loopback và phần dashboard hiện có vẫn mở được khi chưa cấu hình model.
+
+1. Với Foundry CLI, cài bằng `winget install --exact --id Microsoft.FoundryLocal`. Chạy `foundry server start --port 39839 --idle-timeout 0` rồi `foundry model load phi-4-mini`. Lấy ID đã load từ `foundry model list --loaded` và phiên bản từ `foundry --version`.
+2. Có thể dùng SDK Windows chính thức nếu gói CLI không tải được. Cài `foundry-local-sdk-winml==1.2.4` trong môi trường Python riêng, sau đó chạy `python -m scripts.start_foundry_local --data-dir .venv/foundry-data --download` từ thư mục repository bằng Python của môi trường đó. Chỉ thêm `--download` khi cho phép tải model. Giữ terminal runtime mở.
+3. Trong PowerShell chạy Streamlit, cấu hình địa chỉ và ID đúng như runtime hiển thị:
+
+   ```powershell
+   $env:WINTRACE_FOUNDRY_ENDPOINT = 'http://127.0.0.1:39839'
+   $env:WINTRACE_FOUNDRY_MODEL = '<ID chính xác của model đã load>'
+   $env:WINTRACE_FOUNDRY_VERSION = '<phiên bản runtime đã kiểm tra>'
+   python -m streamlit run src/app.py --server.address 127.0.0.1
+   ```
+
+4. Chọn case, finding hoặc manual candidate, ngôn ngữ và xem context trước khi bấm **Analyze finding** hoặc **Analyze selection**. Dùng **Download AI Analysis JSON** để tải riêng kết quả vượt qua kiểm tra cấu trúc và citation. Kết quả mang nhãn **AI-generated – Requires human review**.
+
+Nếu Manual Review đã xác định các record Plaso Extended trong cùng acquisition, chọn tối đa bốn record rồi gửi cùng manual candidate sang AI Assistant. Context ghi rõ lớp Canonical và Extended.
+
+Từ thư mục repository, chạy `python -m scripts.evaluate_foundry_ai --output .venv/case01-ai-evaluation` để đo trên 10 mẫu CASE01. Nếu lượt chạy bị gián đoạn, dùng thêm `--resume` với cùng thư mục, model và hash dữ liệu. Giữ raw responses trong thư mục cục bộ được phép xử lý dữ liệu điều tra. Xem [kết quả kiểm thử và đánh giá tổng hợp](docs/windows11-forensic-tools/verification-summary.json).
