@@ -462,16 +462,19 @@ class TimelineStore:
         return events
 
     def events_by_id(
-        self, event_ids: Sequence[str], malformed: Optional[List[str]] = None
+        self, event_ids: Sequence[str], malformed: Optional[List[str]] = None,
+        *, case_id: Optional[str] = None,
     ) -> List[ForensicEvent]:
-        """Return every stored event with one of these IDs, in any case."""
+        """Return stored events with these IDs, optionally restricted to one case."""
         events: List[ForensicEvent] = []
         for start in range(0, len(event_ids), 500):
             chunk = list(event_ids[start:start + 500])
             placeholders = ", ".join("?" for _ in chunk)
+            scope = "" if case_id is None else " AND case_id = ?"
+            params = chunk if case_id is None else [*chunk, case_id]
             rows = self.connection.execute(
-                f"SELECT * FROM events WHERE event_id IN ({placeholders}) ORDER BY timestamp, id",
-                chunk,
+                f"SELECT * FROM events WHERE event_id IN ({placeholders}){scope} ORDER BY timestamp, id",
+                params,
             )
             events.extend(self._read_events(rows, malformed))
         return events
