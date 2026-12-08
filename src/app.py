@@ -381,7 +381,7 @@ def finding_filters(findings):
     text_column, status_column, rule_column, sort_column = st.columns([3, 2, 2, 2])
     text = text_column.text_input(
         "Search findings", key="finding_text", on_change=first_finding_page,
-        placeholder="CASE01-SB0133 CASE01-JL0022",
+        placeholder="EVENT-ID-1 EVENT-ID-2",
         help="Every word must appear in the IDs, paths, source files, references or explanation.",
     )
     chosen_statuses = status_column.multiselect(
@@ -613,7 +613,7 @@ def render_event_export(database, filters, findings, skip_invalid, stamp):
         "Download HTML report",
         ReportGenerator.generate_html_report(
             events,
-            scoped_findings + manual_findings_for_export(events),
+            scoped_findings + manual_findings_for_export(events, database),
             validation_report=validation_report,
         ),
         f"{base}.html",

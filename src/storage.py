@@ -219,6 +219,12 @@ class TimelineStore:
                 field: getattr(event, field)
                 for field in PROVENANCE_FIELDS
             }
+            extra_case = event.extra_attributes.get("case_id")
+            if (
+                "CASE02" in (event.case_id, extra_case)
+                and event.case_id and extra_case and event.case_id != extra_case
+            ):
+                raise ValueError(f"Conflicting case IDs for event {event.event_id}")
             for field, value in provenance.items():
                 if value is None:
                     provenance[field] = event.extra_attributes.get(field)
@@ -269,10 +275,11 @@ class TimelineStore:
                 compatible = [
                     row for row in compatible
                     if (
-                        row["case_id"] is None
-                        or row["case_id"] == ""
-                        or provenance["case_id"] is None
-                        or row["case_id"] == provenance["case_id"]
+                        row["case_id"] == provenance["case_id"]
+                        or (
+                            "CASE02" not in (row["case_id"], provenance["case_id"])
+                            and (not row["case_id"] or not provenance["case_id"])
+                        )
                     )
                 ]
                 if len(compatible) == 1:

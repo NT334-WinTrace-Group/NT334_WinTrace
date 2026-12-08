@@ -9,6 +9,7 @@ Changelog (Week 2):
 - Added timestamp_type-aware window adjustment
 """
 
+from functools import lru_cache
 from itertools import combinations
 from pathlib import PureWindowsPath
 from typing import List, Optional
@@ -71,30 +72,25 @@ def _extract_comparable_path(path: str) -> str:
     return path
 
 
+@lru_cache(maxsize=32768)
+def _comparable_path_parts(path: str) -> tuple[str, ...]:
+    comparable = _extract_comparable_path(path)
+    if not comparable:
+        return ()
+    parsed = PureWindowsPath(normalize_windows_path(comparable))
+    if not parsed.is_absolute() or ".." in parsed.parts:
+        return ()
+    return tuple(part.casefold() for part in parsed.parts)
+
+
 def path_relation(path1: str, path2: str) -> Optional[str]:
-    """
-    Evaluate the relationship between two Windows paths.
-    Handles both standard Windows paths and BagMRU paths.
-    Returns: 'Same path', 'Parent-child path', or None.
-    """
+    """Evaluate same-path and parent-child relationships, including BagMRU."""
     if not path1 or not path2:
         return None
-
-    # Convert BagMRU paths to filesystem paths for comparison
-    comparable1 = _extract_comparable_path(path1)
-    comparable2 = _extract_comparable_path(path2)
-
-    if not comparable1 or not comparable2:
+    a = _comparable_path_parts(path1)
+    b = _comparable_path_parts(path2)
+    if not a or not b:
         return None
-
-    p1 = PureWindowsPath(normalize_windows_path(comparable1))
-    p2 = PureWindowsPath(normalize_windows_path(comparable2))
-
-    if not p1.is_absolute() or not p2.is_absolute() or ".." in p1.parts or ".." in p2.parts:
-        return None
-
-    a = tuple(p.casefold() for p in p1.parts)
-    b = tuple(p.casefold() for p in p2.parts)
 
     if a == b:
         return "Same path"
@@ -215,6 +211,8 @@ def _is_deletion_timestamp(event: ForensicEvent) -> bool:
 
 
 def _is_interaction_timestamp(event: ForensicEvent) -> bool:
+    if event.case_id == "CASE02":
+        return event.extra_attributes.get("semantic_class") == "user_interaction"
     if event.artifact_source == "LNK":
         return _matches_timestamp(
             event, {"LNK_TargetAccessed"},

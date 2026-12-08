@@ -73,6 +73,9 @@ and [the Day 20-21 validation record](./docs/week3_day20_21_validation.md).
 ## Week 3 non-UI verification
 See [the reproducible guide](docs/week3_non_ui_guide.md) for CASE01 validation, report export, SQLite benchmark, and test commands.
 
+
+## Experimental Windows 10 case
+CASE02 uses the DFIR Madness Windows 10 Desktop E01. The experiment produced separate Canonical and Extended timelines. Select the corresponding CASE02 database and, for Canonical, its findings file in the dashboard. See the [runbook](docs/CASE02_SETUP.md) and [experiment report](docs/CASE02_EXPERIMENT_REPORT.md).
 ## AI Assistant với Microsoft Foundry Local
 
 Khởi động Foundry Local trên máy Windows trước khi mở tab **AI Assistant**. WinTrace dùng REST qua loopback và phần dashboard hiện có vẫn mở được khi chưa cấu hình model.
@@ -93,3 +96,4 @@ Khởi động Foundry Local trên máy Windows trước khi mở tab **AI Assis
 Nếu Manual Review đã xác định các record Plaso Extended trong cùng acquisition, chọn tối đa bốn record rồi gửi cùng manual candidate sang AI Assistant. Context ghi rõ lớp Canonical và Extended.
 
 Từ thư mục repository, chạy `python -m scripts.evaluate_foundry_ai --output .venv/case01-ai-evaluation` để đo trên 10 mẫu CASE01. Nếu lượt chạy bị gián đoạn, dùng thêm `--resume` với cùng thư mục, model và hash dữ liệu. Giữ raw responses trong thư mục cục bộ được phép xử lý dữ liệu điều tra. Xem [kết quả kiểm thử và đánh giá tổng hợp](docs/windows11-forensic-tools/verification-summary.json).
+

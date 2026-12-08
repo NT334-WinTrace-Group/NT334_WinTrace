@@ -22,7 +22,7 @@ def _result(hypothesis: str, status: str, details: list, **counts: int) -> Dict[
 
 def _is_user_interaction(event: ForensicEvent) -> bool:
     semantic_class = event.extra_attributes.get("semantic_class")
-    if semantic_class:
+    if semantic_class or event.case_id == "CASE02":
         return semantic_class == "user_interaction"
     typed_interactions = {
         "ShellBag_FirstInteracted", "ShellBag_LastInteracted",
