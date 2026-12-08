@@ -28,3 +28,12 @@ def render_enrichment(case_id, linked_events, candidate_id):
             st.json(row)
     st.caption('Separate enrichment JSON contains local evidence paths. Canonical report and findings are unchanged.')
     st.download_button('Download enrichment JSON',json.dumps({'candidate_id':candidate_id,'case_id':case_id,'validation_status':'unverified','records':rows},ensure_ascii=False,indent=2),file_name=f'{candidate_id}_enrichment.json',mime='application/json')
+    by_id = {row["event_id"]: row for row in rows}
+    selected = st.multiselect(
+        "Extended records for AI Assistant", list(by_id), max_selections=4,
+        key=f"ai_extended_{candidate_id}",
+        format_func=lambda event_id: f"{by_id[event_id]['kind']} | {event_id}",
+    )
+    if st.button("Send candidate and Extended records to AI Assistant", disabled=not selected):
+        return [by_id[event_id] for event_id in selected]
+    return None

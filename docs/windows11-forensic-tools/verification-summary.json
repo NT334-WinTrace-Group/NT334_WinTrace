@@ -1,0 +1,56 @@
+{
+  "case03": {
+    "unique_events": 13,
+    "event_id_counts": {
+      "Microsoft-Windows-Sysmon/Operational": {
+        "11": 3,
+        "1": 1,
+        "26": 1
+      },
+      "Windows PowerShell": {
+        "600": 6,
+        "400": 1,
+        "403": 1
+      }
+    },
+    "ground_truth_actions": 3,
+    "matched_actions": 3,
+    "verified_evtx_hashes": 3,
+    "local_evidence_screenshots": 13
+  },
+  "recorded_regression": {
+    "passed": 330,
+    "subtests_passed": 14,
+    "seconds": 143.46,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "sidebar_check": {
+    "timeline_events": 13,
+    "filters_reset": true
+  },
+  "foundry_local": {
+    "case01_baseline": {
+      "samples": 10,
+      "model_id": "Phi-4-mini-instruct-generic-cpu:5",
+      "runtime_version": "1.2.4",
+      "structured_output_success_rate": 0.4,
+      "citation_validity_rate": 1.0,
+      "invalid_final_responses": 6
+    },
+    "case01_compact_trial": {
+      "samples": 6,
+      "model_id": "Phi-4-mini-instruct-generic-cpu:5",
+      "runtime_version": "1.2.4",
+      "structured_output_success_rate": 0.5,
+      "citation_validity_rate": 0.6666666666666666,
+      "invalid_final_responses": 4
+    },
+    "case03_sysmon_process_create": {
+      "schema_valid": true,
+      "valid_citations": 1,
+      "citations": 1
+    }
+  }
+}

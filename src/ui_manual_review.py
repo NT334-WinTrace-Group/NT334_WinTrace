@@ -155,7 +155,9 @@ def render_manual_review(database, filters):
         split_ids(candidate.get("primary_event_ids")) +
         split_ids(candidate.get("context_event_ids"))
     ) if event_id in index]
-    render_enrichment(case_id, linked, candidate_id)
+    extended = render_enrichment(case_id, linked, candidate_id)
+    if extended:
+        st.session_state["ai_manual_handoff"] = (database, case_id, candidate_id, extended)
 
     st.markdown("**Original evidence references**")
     st.code(

@@ -56,6 +56,11 @@ DEVICE = EvidenceBasis(
     "Recorded at machine level. It does not identify who connected the device.",
     "evidence",
 )
+WINDOWS_TELEMETRY = EvidenceBasis(
+    "Provider telemetry",
+    "The event describes an observation reported by its Windows Event Log provider.",
+    "evidence",
+)
 NOT_CLASSIFIED = EvidenceBasis(
     "Not classified",
     "The source supplied no evidence classification. Do not infer an action from it.",
@@ -65,6 +70,8 @@ NOT_CLASSIFIED = EvidenceBasis(
 
 def evidence_basis(event: ForensicEvent) -> EvidenceBasis:
     """Apply the contract's ordered classification; unknown values stay unclassified."""
+    if event.artifact_source == "EVTX" and event.parser == "Get-WinEvent":
+        return WINDOWS_TELEMETRY
     semantic_class = event.extra_attributes.get("semantic_class")
     if semantic_class == "target_metadata":
         return METADATA_ONLY
@@ -123,6 +130,8 @@ def source_records(event: ForensicEvent) -> List[str]:
         records = [
             f"record={extra['source_record']}"
         ]
+    if not records and event.parser == "Get-WinEvent" and extra.get("record_id"):
+        records = [f"EventRecordID={extra['record_id']}"]
 
     return records + _as_list(
         extra.get("also_source_lines")
@@ -159,6 +168,8 @@ def limitations(event: ForensicEvent) -> List[str]:
     """Interpretation limits stated by, or directly following from, stored provenance."""
     extra = event.extra_attributes
     notes = []
+    if event.artifact_source == "EVTX" and event.parser == "Get-WinEvent":
+        notes.append("Corroborating evidence is required to attribute provider telemetry to a person.")
     if extra.get("actor_basis") == "machine_level_unattributed":
         notes.append("Machine-level artifact; not attributed to a user account.")
     if extra.get("fs_path_basis") == "user_profile_inferred":
