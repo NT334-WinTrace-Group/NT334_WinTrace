@@ -161,7 +161,7 @@ class ReportGenerator:
                     <td>{escape('; '.join(str(value) for value in evidence_references))}</td>
                     <td>{escape(str(f.get('time_delta_minutes')))}</td>
                     <td>{escape(rules)}</td>
-                    <td>{escape(str(f.get('confidence_level')))} ({escape(str(f.get('confidence_score')))})</td>
+                    <td>{escape(str(f.get('confidence_level')))} ({escape(str(f.get('confidence_score')))}){(' ' + escape(str(f['confidence_cap_reason']))) if f.get('confidence_cap_reason') else ''}</td>
                     <td>{escape(str(f.get('validation_status') or f.get('status') or 'unverified'))}</td>
                     <td>{escape(str(f.get('explanation')))}</td>
                 </tr>

@@ -252,6 +252,7 @@ class CorrelationFinding:
     evidence_references: List[str] = field(default_factory=list)
     validation_status: Optional[str] = None
     case_id: Optional[str] = None
+    confidence_cap_reason: Optional[str] = None
 
     def __post_init__(self):
         # Auto-populate event_ids from event_a_id and event_b_id if empty
@@ -259,4 +260,7 @@ class CorrelationFinding:
             self.event_ids = [self.event_a_id, self.event_b_id]
 
     def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
+        result = asdict(self)
+        if self.confidence_cap_reason is None:
+            del result["confidence_cap_reason"]
+        return result

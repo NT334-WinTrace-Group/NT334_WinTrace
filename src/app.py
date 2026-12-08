@@ -478,6 +478,8 @@ def render_finding_detail(finding, row, index):
     with right:
         score = row["Score"]
         level = finding.get("confidence_level") or ui_evidence.NOT_RECORDED_TEXT
+        if finding.get("confidence_cap_reason"):
+            st.caption(finding["confidence_cap_reason"])
         field("Correlation score", "" if score is None else f"{score:g} ({level})")
         field("Artifacts", row["Artifacts"])
 
