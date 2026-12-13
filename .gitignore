@@ -153,6 +153,7 @@ activemq-data/
 .env
 .envrc
 .venv
+.foundry-sdk-local/
 env/
 venv/
 ENV/
@@ -222,9 +223,36 @@ __marimo__/
 # Forensics & Local Data
 *.db
 *.sqlite3
+results/*/normalized.json
+results/*/normalized_events.json
+results/*/findings.json
+results/*/errors.json
+results/reports/
 evidence/
 datasets/
 *.evtx
+# Local Windows evidence and evaluation artifacts may contain host and user data.
+/docs/foundry-local-ai/
+/results/CASE03/
+/WinTrace-Source-Review.zip
 *.E01
 *.raw
 *.pcap
+
+# Forensic artifacts bổ sung (Phúc) – ảnh đĩa, hive, artifact thô, output Plaso
+*.dd
+*.vmdk
+*.vhd
+*.vhdx
+*.7z
+*.7z.*
+*.plaso
+evidence_work/
+case01/
+NTUSER.DAT*
+UsrClass.dat*
+**/hives/
+*.pf
+*.lnk
+*.automaticDestinations-ms
+*.customDestinations-ms

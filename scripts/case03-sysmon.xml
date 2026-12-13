@@ -1,0 +1,14 @@
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <EventFiltering>
+    <ProcessCreate onmatch="include">
+      <CommandLine condition="contains">CASE03-</CommandLine>
+    </ProcessCreate>
+    <FileCreate onmatch="include">
+      <TargetFilename condition="contains">\CASE03-</TargetFilename>
+    </FileCreate>
+    <FileDeleteDetected onmatch="include">
+      <TargetFilename condition="contains">\CASE03-</TargetFilename>
+    </FileDeleteDetected>
+  </EventFiltering>
+</Sysmon>
